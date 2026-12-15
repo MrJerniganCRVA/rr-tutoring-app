@@ -11,6 +11,7 @@ import {
   Alert
 } from '@mui/material';
 import {useTutoring } from '../contexts/TutoringContext';
+import { withRoom } from '../utils/rooms';
 
 const RaptorRotationEvents = () => {
   // rrSessions is already scoped by the server to today's requests for students
@@ -46,7 +47,7 @@ const RaptorRotationEvents = () => {
               <TableHead>
                 <TableRow>
                   <TableCell>Student</TableCell>
-                  <TableCell>Teacher</TableCell>
+                  <TableCell>Going To</TableCell>
                   <TableCell>Lunch Periods</TableCell>
                 </TableRow>
               </TableHead>
@@ -54,7 +55,7 @@ const RaptorRotationEvents = () => {
                 {todaysRequests.map((request) => (
                   <TableRow key={request.id}>
                     <TableCell>{getFullName(request.Student)}</TableCell>
-                    <TableCell>{getFullName(request.Teacher)}</TableCell>
+                    <TableCell>{withRoom(getFullName(request.Teacher), request.room)}</TableCell>
                     <TableCell>{getLunchPeriods(request)}</TableCell>
                   </TableRow>
                 ))}
