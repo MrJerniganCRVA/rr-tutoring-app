@@ -11,6 +11,7 @@ require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const { applySchemaUpgrades } = require('./utils/schemaUpgrades');
 const runMigration = process.env.RUN_MIGRATION === 'true';
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -149,6 +150,7 @@ app.use('/api/tutoring', apiLimiter, require('./routes/tutoring'));
 app.use('/api/calendar', apiLimiter, require('./routes/calendar'));
 app.use('/api/notifications', apiLimiter, require('./routes/notifications'));
 app.use('/api/caseload', apiLimiter, require('./routes/caseload'));
+app.use('/api/rooms', apiLimiter, require('./routes/rooms'));
 app.use('/api/admin', apiLimiter, require('./middleware/auth'), require('./middleware/requireAdmin'), require('./routes/admin'));
 
 
@@ -171,7 +173,9 @@ if(runMigration){
 sequelize.authenticate()
   .then(() => {
     console.log('Database connected successfully');
-    sequelize.sync().then(()=>{
+    // sync() only creates missing tables; applySchemaUpgrades() then adds
+    // any missing columns to existing ones. Neither changes existing data.
+    sequelize.sync().then(()=> applySchemaUpgrades()).then(()=>{
       app.listen(PORT, () => console.log(`Server running on port:${PORT}`));
       console.log("Listening");
     })

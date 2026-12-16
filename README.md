@@ -32,10 +32,11 @@ Sign-in is Google OAuth only. A person can sign in only if an admin has already 
 
 ### For teachers
 
-- **Raptor Rotation** (`/dashboard`) — the home page. **Leaving RR Today** lists your RR students booked elsewhere today, who they're going to, and which lunch; **Coming For Tutoring** lists the students you've booked today. Use **Are you covering today?** to pick another teacher's RR when you're subbing for them and see which of their students should leave (names only, today only).
+- **Raptor Rotation** (`/dashboard`) — the home page. **Leaving RR Today** lists your RR students booked elsewhere today, who they're going to and in which room ("Vandy (Room 103)"), and which lunch; **Coming For Tutoring** lists the students you've booked today. Use **Are you covering today?** to pick another teacher's RR when you're subbing for them and see which of their students should leave (names only, today only).
 - **Requests** (`/tutoring`) — book tutoring for one student or several at once. Pick a date and lunch blocks; the form checks for conflicts with other teachers' bookings before you submit.
+- **Rooms** — each teacher has a default room, set by an admin, and every booking uses it automatically. A teacher tutoring somewhere else on a given day clicks **Change** next to "Your room on …" (on the booking forms, or for today under **Coming For Tutoring**). The change covers all of that teacher's tutoring that day. It shows on RR teachers' boards and the admin Today view right away, and calendar invites already sent for that day get the new location, with Google emailing the students. Change rooms in the app, not in Google Calendar: the app doesn't read edits made in Google Calendar.
 - **Priority scheduling** — Monday CS, Tuesday Math, Thursday Humanities, Friday Science. No tutoring on Wednesdays or weekends. If your subject owns the day and the student is already booked by a teacher of another subject, the app warns you and names that teacher. Confirming the override cancels their booking, sends them an in-app notification, and removes the student from their calendar invite. Any other collision is first come, first served.
-- **Events** (`/calendar`) — the Tutoring Request List of your upcoming and past sessions, which you can search by student name and cancel, plus Google Calendar invites for them. One invite goes out per run of consecutive lunch blocks (an A+B+D booking becomes two events), with the student as an attendee. You can also mark an invite as sent manually. Cancelling a booking withdraws the student from its invite.
+- **Events** (`/calendar`) — the Tutoring Request List of your upcoming and past sessions, which you can search by student name and cancel, plus Google Calendar invites for them. One invite goes out per run of consecutive lunch blocks (an A+B+D booking becomes two events), with the student as an attendee and the teacher's room that day as the location. You can also mark an invite as sent manually. Cancelling a booking withdraws the student from its invite.
 - **Attendance** — booked students are counted present unless you say otherwise. On today's **Coming For Tutoring** list, tap **Mark absent** for a no-show (the undo arrow reverses it). For an earlier day, switch the Tutoring Request List on the Events page to **Past** and mark it there. Only the teacher who booked a session can mark it, and only on or after its date.
 - **Analytics** (`/analytics`) — your own tutoring over any date range (defaults to this school year): sessions delivered, students tutored, absences, and how many of your class students you haven't tutored yet; charts of sessions per week and per weekday; your upcoming sessions; and **My Students**, a searchable list of everyone you teach or have tutored, with their SPED case manager if they have one. Click a name to see every session you held with that student.
 - **Caseload** (`/caseload`, SPED case managers only) — for each student on your caseload: sessions, absences, and **service minutes**, in total, by subject, and by tutoring teacher, over any date range. Click a name for every session's date, lunches, minutes, teacher and subject. The tab appears only for teachers who have caseload students.
@@ -49,7 +50,7 @@ Teachers with `is_admin` set get two extra tabs.
 
 - **Roster** (`/roster`) — add and edit students and teachers, mark teachers inactive, grant admin, and edit a student's class enrollments. Bulk tools:
   - **Bulk Student Import** — `student_id,first_name,last_name,email,r1_teacher,r2_teacher,rr_teacher,r4_teacher,r5_teacher` (teacher columns take the teacher's email and may be blank).
-  - **Bulk Teacher Import** — `teacher_id,first_name,last_name,email,subject,lunch` (`lunch` is optional).
+  - **Bulk Teacher Import** — `teacher_id,first_name,last_name,email,subject,lunch,room` (`lunch` and `room`, the default tutoring room, are optional).
   - **Bulk RR Update** — `student_id,student_name,rr_teacher`, to move students between RRs.
   - **Bulk Caseload Update** — `student_id,student_name,case_manager_email`, to assign SPED case managers. You can also assign one student at a time from the Student Roster (Edit → add a class with period `SPED`).
 
@@ -155,7 +156,7 @@ From the **Roster** tab you can then add the rest of your teachers and students,
 | `PORT` | No | Port the API listens on. Default `5000`. |
 | `DATABASE_URL` | Production | PostgreSQL connection string. When unset, the server uses SQLite at `server/database.db`. Set it as a real environment variable: it is read before `.env` is loaded. The connection requires SSL. |
 | `TRUST_PROXY` | No | Number of reverse-proxy hops to trust. Default `1`, which suits a single load balancer or platform edge. Leave it unset unless you know you need another value; it must be a whole number. |
-| `RUN_MIGRATION` | No | When `true`, the server runs `sequelize.sync({ alter: true })` to bring existing tables up to date with the models, then exits instead of serving. |
+| `RUN_MIGRATION` | No | When `true`, the server runs `sequelize.sync({ alter: true })` to rewrite existing tables to match the models, then exits instead of serving. **Not needed for normal releases and best avoided in production:** it rewrites every column of every table and adds a duplicate unique constraint each run. Add new columns to `server/utils/schemaUpgrades.js` instead. |
 | `REPORT_SERVICE_URL` | No | Base URL of the Excel report service. Without it, the admin download button reports that the service isn't configured. |
 | `REPORT_TOKEN` | No | Shared secret the server sends to the report service. Set it only on the server and the report service, never on the frontend. |
 
@@ -186,7 +187,7 @@ Subjects are free text on each teacher. For priority days to work, teachers' sub
 
 The app is three pieces: the API (`server/`), a static frontend (`client/build/`), and a PostgreSQL database. They can run on any platform that runs Node.js and serves static files.
 
-1. **Database** — provision PostgreSQL and set `DATABASE_URL` on the API. Tables are created automatically on first start. After pulling a release that adds model fields, deploy once with `RUN_MIGRATION=true` (the process exits after migrating), then remove it.
+1. **Database** — provision PostgreSQL and set `DATABASE_URL` on the API. Tables are created automatically on first start. New tables and new columns are added automatically on start as well: `sequelize.sync()` creates any missing table, and `server/utils/schemaUpgrades.js` adds any missing column it lists. Neither step changes or removes existing columns or rows, so a normal deploy is all a release needs. Back up the database before any deploy that changes the schema anyway.
 2. **API** — run `npm start` in `server/` with `NODE_ENV=production`, `CLIENT_URL` set to the frontend's public URL, `CALLBACK_URL` set to `https://<api-host>/auth/google/callback`, and the other variables above.
 3. **Frontend** — run `npm run build` in `client/` with `REACT_APP_API_BASE_URL=https://<api-host>`, then serve `build/` as a single-page app (unknown paths must fall back to `index.html`). `client/Caddyfile` and `client/nixpacks.toml` are a working setup for serving it with Caddy.
 4. **Google OAuth** — add the production frontend origin and callback URL to your OAuth client.
@@ -244,13 +245,15 @@ rr-tutoring-app/
 
 ## Data model
 
-**Teacher** — `id` (assigned, not auto-generated), `first_name`, `last_name`, `email` (unique), `subject`, `lunch` (A–D), `is_admin`, `active`, and Google OAuth fields (`google_id`, `access_token`, `refresh_token`, `token_expiry`) filled in on first sign-in.
+**Teacher** — `id` (assigned, not auto-generated), `first_name`, `last_name`, `email` (unique), `subject`, `lunch` (A–D), `default_room` (free text such as `103` or `Library`; stored without a leading "Room"), `is_admin`, `active`, and Google OAuth fields (`google_id`, `access_token`, `refresh_token`, `token_expiry`) filled in on first sign-in.
 
 **Student** — `id` (the student ID number, assigned), `first_name`, `last_name`, `email`, `schoolYear`, `active`.
 
 **Enrollment** — links a student to a teacher for one `period` label, with an optional `schoolYear`. A student can have any number of enrollments but at most one per period. Period `RR` is the student's homeroom; `SPED` is their case manager.
 
 **TutoringRequest** — one student booked with one teacher on one `date`, with a flag per lunch block (`lunchA`–`lunchD`). Also `status` (`active`, `cancelled` or `conflict`), `priority`, `conflictReason` (who overrode it, when cancelled by an override), attendance (`absent`, `absentMarkedAt`), and calendar tracking (`calendar_event_id`, `invite_sent`, `invite_sent_at`).
+
+**RoomOverride** — a teacher's room for one `date` when it isn't their `default_room`, unique per `TeacherId` and `date`. It covers all of that teacher's bookings that day. A booking's room isn't stored on the booking: it is looked up from the override, or else the default, whenever it is read.
 
 **Notification** — an in-app message to a teacher (`TeacherId` is the recipient) about a student (`StudentId`): `type`, `message`, `relatedDate`, `read`, `readAt`. Written when a priority override cancels a teacher's booking, the one case where the app takes away a session someone else scheduled. The overriding teacher is named in `message`, not stored as a separate key.
 
@@ -314,6 +317,15 @@ An override cancels the other teacher's request, creates a Notification for them
 | GET | `/api/calendar/pending-count` | How many of the caller's requests are awaiting an invite. |
 | PATCH | `/api/calendar/mark-sent/:id` | Mark a request's invite as sent without sending one. |
 | PATCH | `/api/calendar/unmark-sent/:id` | Mark it as not sent. |
+
+### Rooms
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/rooms?date=YYYY-MM-DD` | The caller's room on a date: `room`, `defaultRoom`, `overridden`. |
+| PUT | `/api/rooms/:date` | Set the caller's room for that date (`{ "room": "210" }`). A blank room, or the default, removes the override. Today or later only. Moves already-sent calendar invites for that date and reports it in `calendarUpdate`. |
+
+Tutoring request responses include `room`, the tutoring teacher's room on the request's date.
 
 ### Notifications
 
