@@ -59,6 +59,34 @@ router.get('/', auth, async (req, res) => {
   }
 });
 
+// @route   GET api/rooms/tutors[?date=YYYY-MM-DD]
+// @desc    Tutors a teacher can send students to: [{ id, first_name,
+//          last_name, subject }], plus each one's `room` that day when a
+//          date is given. Excludes the caller, so a tutor booking their own
+//          sessions isn't offered themselves.
+// @access  Private
+router.get('/tutors', auth, async (req, res) => {
+  try {
+    let date = null;
+    if (req.query.date !== undefined) {
+      date = readDate(req, res);
+      if (!date) return;
+    }
+    const tutors = await Teacher.findAll({
+      where: { is_tutor: true, active: true },
+      attributes: ['id', 'first_name', 'last_name', 'subject'],
+      order: [['subject', 'ASC'], ['last_name', 'ASC']],
+      raw: true
+    });
+    const others = tutors.filter(t => t.id !== req.teacher.id);
+    if (!date) return res.json(others);
+    res.json(await Promise.all(others.map(async (t) => ({ ...t, room: (await roomFor(t.id, date)).room }))));
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).send('Server Error');
+  }
+});
+
 // @route   PUT api/rooms/:date
 // @desc    Set the signed-in teacher's room for one date ({ room }). A blank
 //          room, or their default room, removes the override. Already-sent
