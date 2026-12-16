@@ -24,6 +24,11 @@ function normalizeRoom(value) {
 // "103" -> "Room 103"; names ("Library") are shown as they are.
 const roomLabel = (room) => (room ? (/^\d/.test(room) ? `Room ${room}` : room) : null);
 
+// Calendar invite title: "RR Tutoring - Vandy (Room 103)", or
+// "RR Tutoring - Vandy" when the teacher has no room.
+const inviteTitle = (lastName, room) =>
+  `RR Tutoring - ${lastName}${room ? ` (${roomLabel(room)})` : ''}`;
+
 // { room, defaultRoom, overridden } for one teacher on one date.
 async function roomFor(teacherId, date) {
   const [teacher, override] = await Promise.all([
@@ -60,4 +65,4 @@ async function attachRooms(requests) {
   return requests;
 }
 
-module.exports = { normalizeRoom, roomLabel, roomFor, attachRooms, MAX_ROOM_LENGTH };
+module.exports = { normalizeRoom, roomLabel, inviteTitle, roomFor, attachRooms, MAX_ROOM_LENGTH };
