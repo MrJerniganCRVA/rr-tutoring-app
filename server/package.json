@@ -8,7 +8,8 @@
     "db:seed-dev": "node init.js",
     "dev": "nodemon server.js",
     "db:reset-dev": "node migrate.js",
-    "admin:bootstrap": "node bootstrap-admin.js"
+    "admin:bootstrap": "node bootstrap-admin.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "Zach Jernigan <zachary.jernigan@coderva.org>",
